@@ -7,8 +7,9 @@ export const FIELD = { width: 1280, height: 720, groundY: 600 };
 /** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
 export const STEP = 1 / 60;
 
-/** How fast Laras walks, in logical pixels per second. */
-export const WALK_SPEED = 260;
+/** How fast Laras walks, in logical pixels per second (420; double-click runs at 700). */
+export const WALK_SPEED = 420;
+export const RUN_SPEED = 700;
 
 export const PALETTE = {
   skyTop: '#1b1440',
@@ -33,3 +34,5 @@ export const FONT_DISPLAY = 'Georgia, "Times New Roman", serif';
 
 /** Where the best (fastest) finish is kept between visits (this browser only). */
 export const BEST_KEY = 'pasar-senja.best-seconds';
+/** Where the save (scene + inventory + flags) is kept between visits. */
+export const SAVE_KEY = 'pasar-senja.save-v2';

@@ -1,7 +1,8 @@
 // The Last Letter of Pasar Senja — the hand-in program (Node 22, standard
 // library only). It copies this repo's game/ and screenshots/ into the output
 // directory and writes output/dossier.json with the vendored make.fun library,
-// so the judge can read the game from the dossier alone. Run it outside the
+// so the judge can read the game from the dossier alone. Rebuild 7 Des 2026:
+// 3 scenes, 6 puzzles, 3 NPCs — same hand-in, richer game. Run it outside the
 // grader with:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
@@ -29,6 +30,16 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) {
   cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+}
+
+// The gate needs 3–4 screenshots: warn loudly (but keep building the
+// dossier) when the folder is empty, so a missing cover is never silent.
+import { readdirSync } from 'node:fs';
+const shotCount = existsSync(join(here, 'screenshots'))
+  ? readdirSync(join(here, 'screenshots')).filter((f) => !f.startsWith('.')).length
+  : 0;
+if (shotCount < 3) {
+  console.error(`main.ts: warning: only ${shotCount} screenshot(s) — the gate needs 3 or 4.`);
 }
 
 try {

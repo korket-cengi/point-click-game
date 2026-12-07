@@ -1,11 +1,16 @@
-// All the painting: the dusk sky, the night market, the lantern garden,
-// Laras herself, the hotspot glints, the dialogue box and the inventory strip.
-// Everything is drawn with canvas shapes and gradients — no images, no network
-// — so the screenshots are renders of this code alone.
+// All the painting: the dusk sky, the night market, the lantern garden, the
+// pendopo of Ibu Senja, Laras herself, the hotspot glints, the dialogue box
+// (with topic menus), the inventory strip and the hint button. Everything is
+// drawn with canvas shapes and gradients — no images, no network — so the
+// screenshots are renders of this code alone.
 
 import { FIELD, FONT, FONT_DISPLAY, PALETTE } from './config.js';
-import { HOTSPOTS, ITEM_KEY, ITEM_LETTER, ITEM_PUPPET, SCENE_GARDEN, SCENE_MARKET } from './story.js';
-import { SCREEN_ENDING, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, inventorySlotRect } from './world.js';
+import {
+  HOTSPOTS, ITEM_CHARCOAL, ITEM_EMBER, ITEM_FAN, ITEM_KEY, ITEM_LETTER,
+  ITEM_OIL, ITEM_PUPPET, ITEM_SKEWER, ITEM_SONG, SCENE_GARDEN, SCENE_MARKET,
+  SCENE_PENDOPO,
+} from './story.js';
+import { SCREEN_ENDING, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, hintRect, inventorySlotRect } from './world.js';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -95,7 +100,6 @@ export function createRenderer(canvas) {
 
   function paintRooftops() {
     ctx.fillStyle = '#241a33';
-    // Far rooftops and a palm silhouette along the horizon.
     for (let i = 0; i < 8; i += 1) {
       const x = i * 170 - 20;
       ctx.beginPath();
@@ -106,7 +110,6 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.fillRect(x + 62, 360, 16, 70);
     }
-    // Palm tree at the left edge.
     ctx.strokeStyle = '#241a33';
     ctx.lineWidth = 10;
     ctx.beginPath();
@@ -184,8 +187,8 @@ export function createRenderer(canvas) {
     }
   }
 
-  function paintLanternStall(t) {
-    // Stall frame and striped awning, far left.
+  function paintKiosk(t) {
+    // Cloth stall, far left: three cloths hang in order red, gold, green.
     ctx.fillStyle = '#5a3a28';
     ctx.fillRect(56, 400, 10, 150);
     ctx.fillRect(196, 400, 10, 150);
@@ -193,29 +196,21 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#7a4a30';
     ctx.fillRect(50, 500, 160, 14);
     ctx.fillRect(50, 514, 160, 40);
-    // Three paper lanterns hanging under the awning.
     const cols = ['#ff5d5d', '#f2c94c', '#7ed07e'];
     cols.forEach((c, i) => {
       const x = 86 + i * 52;
-      const sway = Math.sin(t * 1.2 + i) * 3;
-      ctx.strokeStyle = '#1c1426';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x, 404);
-      ctx.lineTo(x + sway, 428);
-      ctx.stroke();
-      glow(ctx, x + sway, 452, 34, c, 0.6);
+      const sway = Math.sin(t * 1.1 + i) * 4;
       ctx.fillStyle = c;
       ctx.beginPath();
-      ctx.ellipse(x + sway, 452, 17, 22, 0, 0, Math.PI * 2);
+      ctx.moveTo(x - 18 + sway, 404);
+      ctx.lineTo(x + 18 + sway, 404);
+      ctx.lineTo(x + 14 + sway, 470);
+      ctx.quadraticCurveTo(x + sway, 478, x - 14 + sway, 470);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(x + sway - 17, 446, 34, 4);
-      ctx.fillRect(x + sway - 17, 458, 34, 4);
-      ctx.fillStyle = '#3a2b3f';
-      ctx.fillRect(x + sway - 6, 428, 12, 5);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fillRect(x - 18 + sway, 430, 36, 3);
     });
-    // Baskets of fruit on the counter.
     ctx.fillStyle = '#c96a2e';
     ctx.beginPath();
     ctx.arc(90, 492, 12, 0, Math.PI * 2);
@@ -223,8 +218,8 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
-  function paintSatayCart(t) {
-    // Wooden cart with wheels, smoke and a cloth hiding the key.
+  function paintSatayCart(state, t) {
+    const fireLit = state.flags.mbokHelped;
     ctx.fillStyle = '#6b4423';
     ctx.fillRect(230, 470, 170, 60);
     ctx.fillStyle = '#8a5a30';
@@ -239,9 +234,22 @@ export function createRenderer(canvas) {
     ctx.arc(265, 540, 8, 0, Math.PI * 2);
     ctx.arc(365, 540, 8, 0, Math.PI * 2);
     ctx.fill();
-    // Grill with skewers.
+    // Grill with skewers; flames when the fire is lit.
     ctx.fillStyle = '#2b2033';
     ctx.fillRect(250, 440, 130, 30);
+    if (fireLit) {
+      for (let i = 0; i < 4; i += 1) {
+        const fx = 268 + i * 30;
+        const fl = 12 + 6 * Math.sin(t * 6 + i * 2);
+        ctx.fillStyle = i % 2 ? '#ff9a3c' : '#f2c94c';
+        ctx.beginPath();
+        ctx.moveTo(fx - 8, 442);
+        ctx.quadraticCurveTo(fx, 442 - fl - 8, fx + 8, 442);
+        ctx.closePath();
+        ctx.fill();
+      }
+      glow(ctx, 315, 440, 60, '#ff9a3c', 0.5);
+    }
     ctx.strokeStyle = '#f2c94c';
     ctx.lineWidth = 3;
     for (let i = 0; i < 5; i += 1) {
@@ -272,16 +280,99 @@ export function createRenderer(canvas) {
     ctx.fill();
     const glint = 0.5 + 0.5 * Math.sin(t * 3);
     glow(ctx, 388, 496, 12, '#f2c94c', 0.35 + 0.4 * glint);
+    // Fan lying beside the cart, charcoal pile to its right.
+    if (!state.flags.mbokHelped) {
+      ctx.strokeStyle = '#d9c48a';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 5; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(170, 556);
+        ctx.lineTo(170 + (i - 2) * 12, 528);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#2b2033';
+      for (let i = 0; i < 6; i += 1) {
+        ctx.beginPath();
+        ctx.arc(448 + (i % 3) * 22, 540 + Math.floor(i / 3) * 14, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function paintMbok(state, t) {
+    // Mbok Sate: red kebaya, headscarf, stirring the grill.
+    const bx = 465;
+    const by = 560;
+    ctx.fillStyle = '#7a4a30';
+    ctx.fillRect(bx - 34, by - 8, 68, 16);
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath();
+    ctx.moveTo(bx - 28, by - 8);
+    ctx.lineTo(bx + 28, by - 8);
+    ctx.lineTo(bx + 20, by - 66);
+    ctx.lineTo(bx - 20, by - 66);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f2c94c';
+    ctx.fillRect(bx - 20, by - 66, 40, 5);
+    ctx.fillStyle = '#e8b88a';
+    ctx.beginPath();
+    ctx.arc(bx, by - 80, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2607a';
+    ctx.beginPath();
+    ctx.arc(bx, by - 84, 15, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#e2607a';
+    ctx.beginPath();
+    ctx.arc(bx, by - 92, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2b2033';
+    ctx.beginPath();
+    ctx.arc(bx - 5, by - 80, 2, 0, Math.PI * 2);
+    ctx.arc(bx + 5, by - 80, 2, 0, Math.PI * 2);
+    ctx.fill();
+    // Arm stirring toward the grill, fan in hand when the fire is out.
+    ctx.strokeStyle = '#e8b88a';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(bx - 18, by - 58);
+    ctx.lineTo(bx - 44, by - 66 + Math.sin(t * 2) * 3);
+    ctx.stroke();
+    if (!state.flags.mbokHelped) {
+      ctx.strokeStyle = '#d9c48a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx - 46, by - 68);
+      ctx.lineTo(bx - 58, by - 80);
+      ctx.stroke();
+    }
+  }
+
+  function paintBoard() {
+    ctx.fillStyle = '#5a3a28';
+    ctx.fillRect(668, 340, 14, 200);
+    ctx.fillStyle = '#e8dcc8';
+    ctx.fillRect(620, 330, 110, 110);
+    ctx.strokeStyle = '#5a3a28';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(620, 330, 110, 110);
+    ctx.fillStyle = '#3a2b3f';
+    ctx.font = 'bold 11px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.fillText('PENTAS', 675, 356);
+    ctx.fillText('PENUTUP', 675, 372);
+    ctx.font = '11px ' + FONT;
+    ctx.fillText('Wayang Arjuna', 675, 392);
+    ctx.fillText('tengah malam', 675, 408);
   }
 
   function paintDalang(t, helped) {
-    // Wayang stall: carved screen, hanging puppets, and Pak Dalang himself.
     ctx.fillStyle = '#4a2c1e';
     ctx.fillRect(830, 330, 180, 16);
     ctx.fillRect(838, 346, 10, 190);
     ctx.fillRect(992, 346, 10, 190);
     paintAwning(822, 306, 196, ['#2fa8a0', '#fff3d6']);
-    // Backlit screen with a puppet shadow.
     ctx.fillStyle = '#ffe9b0';
     ctx.fillRect(852, 352, 136, 120);
     ctx.fillStyle = '#3a2b3f';
@@ -294,7 +385,6 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
     ctx.fillRect(916, 372, 4, 90);
-    // Two puppets hanging at the stall's side.
     for (let i = 0; i < 2; i += 1) {
       const x = 848 + i * 150;
       ctx.strokeStyle = '#1c1426';
@@ -308,7 +398,6 @@ export function createRenderer(canvas) {
       ctx.ellipse(x, 410, 12, 30, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Pak Dalang: seated, batik sarong, white hair, carving knife in hand.
     const bx = 905;
     const by = 560;
     ctx.fillStyle = '#7a4a30';
@@ -327,7 +416,6 @@ export function createRenderer(canvas) {
       ctx.arc(bx - 14 + i * 14, by - 36, 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Head and white hair.
     ctx.fillStyle = '#d9a06b';
     ctx.beginPath();
     ctx.arc(bx, by - 78, 15, 0, Math.PI * 2);
@@ -341,7 +429,6 @@ export function createRenderer(canvas) {
     ctx.arc(bx - 5, by - 78, 2, 0, Math.PI * 2);
     ctx.arc(bx + 5, by - 78, 2, 0, Math.PI * 2);
     ctx.fill();
-    // Arm holding a small puppet.
     ctx.strokeStyle = '#d9a06b';
     ctx.lineWidth = 7;
     ctx.beginPath();
@@ -398,18 +485,34 @@ export function createRenderer(canvas) {
     }
   }
 
+  function paintExitArrow(x, y, dir, label) {
+    ctx.fillStyle = 'rgba(20,12,32,0.75)';
+    roundRect(ctx, x - 46, y - 18, 92, 36, 10);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 2;
+    roundRect(ctx, x - 46, y - 18, 92, 36, 10);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.gold;
+    ctx.font = 'bold 15px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.fillText((dir < 0 ? '← ' : '') + label + (dir > 0 ? ' →' : ''), x, y + 5);
+  }
+
   function paintMarketScene(state, t) {
     paintSky(t);
     paintStars(state.stars, t);
     paintMoon();
     paintRooftops();
     paintGround(t);
-    paintLanternStall(t);
-    paintSatayCart(t);
+    paintKiosk(t);
+    paintSatayCart(state, t);
+    paintMbok(state, t);
+    paintBoard();
     paintDalang(t, state.flags.dalangHelped);
     paintChest(state.flags.chestOpen);
     paintStringLights(t);
-    // Warm pools of lamplight on the ground.
+    paintExitArrow(1230, 380, 1, 'Taman');
     glow(ctx, 130, 560, 110, '#ffb45e', 0.25);
     glow(ctx, 920, 560, 130, '#ffb45e', 0.25);
     glow(ctx, 1125, 560, 90, '#f2c94c', 0.22);
@@ -419,7 +522,6 @@ export function createRenderer(canvas) {
     paintSky(t);
     paintStars(state.stars, t);
     paintMoon();
-    // Dark garden trees.
     ctx.fillStyle = '#1d2b22';
     for (let i = 0; i < 6; i += 1) {
       const x = 90 + i * 210;
@@ -428,8 +530,13 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.fillRect(x - 12, 380, 24, 70);
     }
+    // Big banyan tree on the right.
+    ctx.fillStyle = '#16241c';
+    ctx.beginPath();
+    ctx.arc(1145, 260, 110, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(1130, 330, 30, 110);
     paintGround(t);
-    // Stone path to the gate.
     ctx.fillStyle = '#6b5a72';
     ctx.beginPath();
     ctx.moveTo(120, 640);
@@ -446,7 +553,6 @@ export function createRenderer(canvas) {
       ctx.lineTo(x - 14, 696);
       ctx.stroke();
     }
-    // The three lantern posts.
     const cols = [
       { id: 'red', x: 310, c: '#ff5d5d' },
       { id: 'gold', x: 640, c: '#f2c94c' },
@@ -456,9 +562,10 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#3a2b3f';
       ctx.fillRect(l.x - 5, 400, 10, 170);
       const lit = state.lanternsLit.includes(l.id);
+      const oiled = state.lanternsOiled.includes(l.id);
       const flicker = lit ? 0.75 + 0.25 * Math.sin(t * 3 + l.x) : 0.3;
-      glow(ctx, l.x, 372, 60, l.c, lit ? 0.65 * flicker : 0.12);
-      ctx.fillStyle = lit ? l.c : '#8a7a8a';
+      glow(ctx, l.x, 372, 60, l.c, lit ? 0.65 * flicker : oiled ? 0.3 : 0.12);
+      ctx.fillStyle = lit ? l.c : oiled ? '#a89a7a' : '#8a7a8a';
       ctx.beginPath();
       ctx.ellipse(l.x, 372, 26, 34, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -467,22 +574,30 @@ export function createRenderer(canvas) {
       ctx.fillRect(l.x - 26, 378, 52, 5);
       ctx.fillStyle = '#3a2b3f';
       ctx.fillRect(l.x - 10, 332, 20, 8);
+      if (oiled && !lit) {
+        ctx.fillStyle = '#f2c94c';
+        ctx.font = 'bold 11px ' + FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('dimintaki', l.x, 330);
+      }
     }
-    // Stone tablet with the clue.
+    // Stone tablet with READABLE carved text.
     ctx.fillStyle = '#8a8296';
     ctx.beginPath();
-    ctx.moveTo(80, 560);
-    ctx.lineTo(180, 560);
-    ctx.lineTo(170, 480);
-    ctx.lineTo(90, 480);
+    ctx.moveTo(70, 560);
+    ctx.lineTo(190, 560);
+    ctx.lineTo(180, 470);
+    ctx.lineTo(80, 470);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#5a5266';
-    ctx.font = '16px Georgia, serif';
+    ctx.fillStyle = '#3a2b3f';
+    ctx.font = '11px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText('❋', 130, 512);
-    ctx.fillText('❋ ❋ ❋', 130, 540);
-    // The pendopo gate.
+    ctx.fillText('Lentera menyala', 130, 496);
+    ctx.fillText('mengikuti lagu —', 130, 512);
+    ctx.fillText('merah memanggil', 130, 528);
+    ctx.fillText('emas, emas hijau.', 130, 544);
+    // The pendopo gate with its rusted chain.
     ctx.fillStyle = '#4a2c1e';
     ctx.fillRect(1130, 330, 120, 240);
     ctx.fillStyle = state.gateOpen ? '#ffe9b0' : '#2b2033';
@@ -497,14 +612,22 @@ export function createRenderer(canvas) {
       ctx.lineTo(1160, 430);
       ctx.closePath();
       ctx.fill();
+      paintExitArrow(1190, 330, 1, 'Pendopo');
     } else {
+      ctx.strokeStyle = state.flags.chainOiled ? '#c9a84c' : '#8a7a6a';
+      ctx.lineWidth = 6;
+      for (let i = 0; i < 4; i += 1) {
+        ctx.beginPath();
+        ctx.arc(1190, 400 + i * 40, 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.fillStyle = '#f2c94c';
       ctx.beginPath();
       ctx.arc(1190, 460, 10, 0, Math.PI * 2);
       ctx.fill();
     }
+    paintExitArrow(50, 380, -1, 'Pasar');
     paintStringLights(t);
-    // Fireflies drifting through the garden.
     for (const f of state.fireflies) {
       const y = f.y + Math.sin(t * f.speed + f.phase) * 14;
       const a = 0.25 + 0.55 * Math.abs(Math.sin(t * f.speed + f.phase));
@@ -512,17 +635,159 @@ export function createRenderer(canvas) {
     }
   }
 
+  function paintIbuSenja(state, t, climax) {
+    // Ibu Senja: purple kebaya, silver bun, seated before the kelir.
+    const bx = 610;
+    const by = 560;
+    ctx.fillStyle = '#7a4a30';
+    ctx.fillRect(bx - 40, by - 8, 80, 16);
+    ctx.fillStyle = '#4a2c6e';
+    ctx.beginPath();
+    ctx.moveTo(bx - 34, by - 8);
+    ctx.lineTo(bx + 34, by - 8);
+    ctx.lineTo(bx + 24, by - 72);
+    ctx.lineTo(bx - 24, by - 72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c9b8d6';
+    ctx.fillRect(bx - 24, by - 72, 48, 5);
+    ctx.fillStyle = '#e8b88a';
+    ctx.beginPath();
+    ctx.arc(bx, by - 86, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8e8f0';
+    ctx.beginPath();
+    ctx.arc(bx, by - 90, 15, Math.PI, 0);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(bx - 4, by - 102, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2b2033';
+    ctx.beginPath();
+    ctx.arc(bx - 5, by - 86, 2, 0, Math.PI * 2);
+    ctx.arc(bx + 5, by - 86, 2, 0, Math.PI * 2);
+    ctx.fill();
+    if (climax) {
+      // She stands for the reading.
+      ctx.fillStyle = '#4a2c6e';
+      ctx.fillRect(bx - 26, by - 72, 52, 64);
+    }
+  }
+
+  function paintPendopoScene(state, t, climax) {
+    // Warm interior: wooden floor, kelir screen, window to the garden.
+    const g = ctx.createLinearGradient(0, 0, 0, 720);
+    g.addColorStop(0, '#3a2440');
+    g.addColorStop(1, '#241a33');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#4a2c1e';
+    ctx.fillRect(0, 430, W, 290);
+    ctx.strokeStyle = '#2b1a12';
+    ctx.lineWidth = 2;
+    for (let y = 470; y < H; y += 46) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    // Window: the garden lanterns seen from inside.
+    ctx.fillStyle = '#1b1440';
+    ctx.fillRect(70, 210, 140, 170);
+    ctx.strokeStyle = '#8a5a30';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(70, 210, 140, 170);
+    ctx.beginPath();
+    ctx.moveTo(140, 210);
+    ctx.lineTo(140, 380);
+    ctx.moveTo(70, 295);
+    ctx.lineTo(210, 295);
+    ctx.stroke();
+    const lit = state.lanternsLit.length;
+    const wcols = ['#ff5d5d', '#f2c94c', '#7ed07e'];
+    for (let i = 0; i < 3; i += 1) {
+      if (i < lit) glow(ctx, 100 + i * 40, 340, 22, wcols[i], 0.8);
+      ctx.fillStyle = i < lit ? wcols[i] : '#5a5266';
+      ctx.beginPath();
+      ctx.arc(100 + i * 40, 340, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Kelir: the wayang screen, glowing when the puppet is placed.
+    const kelirGlow = climax || state.flags.puppetOnKelir;
+    ctx.fillStyle = '#4a2c1e';
+    ctx.fillRect(760, 220, 360, 280);
+    ctx.fillStyle = kelirGlow ? '#ffe9b0' : '#f5f0e6';
+    ctx.fillRect(776, 236, 328, 248);
+    if (kelirGlow) glow(ctx, 940, 360, 200, '#ffedb0', climax ? 0.7 : 0.45);
+    if (state.flags.puppetOnKelir || climax) {
+      // Shadow of Arjuna — and Srikandi beside him in the climax.
+      ctx.fillStyle = '#3a2b3f';
+      ctx.beginPath();
+      ctx.moveTo(920, 260);
+      ctx.lineTo(950, 310);
+      ctx.lineTo(940, 450);
+      ctx.lineTo(910, 450);
+      ctx.lineTo(900, 310);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(936, 280, 4, 160);
+      if (climax) {
+        ctx.beginPath();
+        ctx.moveTo(1000, 280);
+        ctx.lineTo(1024, 320);
+        ctx.lineTo(1016, 450);
+        ctx.lineTo(992, 450);
+        ctx.lineTo(984, 320);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    // Small gamelan at the right.
+    ctx.fillStyle = '#8a5a30';
+    ctx.fillRect(1060, 520, 140, 16);
+    ctx.fillStyle = '#f2c94c';
+    for (let i = 0; i < 4; i += 1) {
+      ctx.beginPath();
+      ctx.arc(1080 + i * 32, 512, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#5d3a8c';
+    ctx.fillRect(1050, 536, 12, 40);
+    ctx.fillRect(1198, 536, 12, 40);
+    paintIbuSenja(state, t, climax);
+    // In the climax, Dalang and Mbok arrive at the doorway.
+    if (climax) {
+      ctx.fillStyle = '#5d3a8c';
+      ctx.beginPath();
+      ctx.arc(90, 520, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c0392b';
+      ctx.beginPath();
+      ctx.arc(150, 520, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = '13px ' + FONT;
+      ctx.textAlign = 'left';
+      ctx.fillText('Pak Dalang & Mbok Sate di ambang pintu', 60, 560);
+    }
+    paintExitArrow(50, 380, -1, 'Taman');
+    glow(ctx, 940, 360, 160, '#ffb45e', 0.2);
+  }
+
   function paintLaras(player, t) {
     const x = player.x;
     const bob = player.walking ? Math.abs(Math.sin(player.bob)) * 4 : Math.sin(t * 1.6) * 1.5;
     const y = FIELD.groundY - bob;
     const dir = player.facing;
-    // Shadow.
+    ctx.save();
+    // Laras is ~160 px tall: scale the classic drawing up around her feet.
+    ctx.translate(x, FIELD.groundY);
+    ctx.scale(1.45, 1.45);
+    ctx.translate(-x, -FIELD.groundY);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
     ctx.ellipse(x, FIELD.groundY + 4, 34, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Legs (walking swing) and dress.
     const swing = player.walking ? Math.sin(player.bob) * 10 : 0;
     ctx.strokeStyle = '#3a2b3f';
     ctx.lineWidth = 7;
@@ -532,7 +797,6 @@ export function createRenderer(canvas) {
     ctx.moveTo(x + 6, y - 46);
     ctx.lineTo(x + 6 - swing * dir, y);
     ctx.stroke();
-    // Teal kebaya dress with gold trim.
     ctx.fillStyle = PALETTE.teal;
     ctx.beginPath();
     ctx.moveTo(x - 16, y - 88);
@@ -547,7 +811,9 @@ export function createRenderer(canvas) {
     ctx.moveTo(x - 15, y - 60);
     ctx.lineTo(x + 13, y - 60);
     ctx.stroke();
-    // Arms: one carries the letter satchel.
+    // Yellow sash.
+    ctx.fillStyle = '#f2c94c';
+    ctx.fillRect(x - 16, y - 62, 30, 5);
     ctx.strokeStyle = '#d9a06b';
     ctx.lineWidth = 6;
     const armSwing = player.walking ? Math.sin(player.bob) * 6 : 0;
@@ -557,12 +823,10 @@ export function createRenderer(canvas) {
     ctx.moveTo(x + 12, y - 80);
     ctx.lineTo(x + 20 - armSwing * dir, y - 52);
     ctx.stroke();
-    // Satchel with the sealed letter peeking out.
     ctx.fillStyle = '#8a5a30';
     ctx.fillRect(x + 16, y - 58, 16, 20);
     ctx.fillStyle = '#fff3d6';
     ctx.fillRect(x + 19, y - 64, 10, 10);
-    // Head, hair bun and hair ribbon.
     ctx.fillStyle = '#e8b88a';
     ctx.beginPath();
     ctx.arc(x, y - 100, 14, 0, Math.PI * 2);
@@ -576,7 +840,6 @@ export function createRenderer(canvas) {
     ctx.fill();
     ctx.fillStyle = PALETTE.rose;
     ctx.fillRect(x - dir * 12, y - 118, 10, 4);
-    // Face.
     ctx.fillStyle = '#2b2033';
     ctx.beginPath();
     ctx.arc(x + dir * 5, y - 100, 1.8, 0, Math.PI * 2);
@@ -586,12 +849,14 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(x + dir * 5, y - 94, 4, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
+    ctx.restore();
   }
 
   function paintHotspots(state, t) {
     const list = HOTSPOTS[state.scene];
     const pulse = 0.6 + 0.4 * Math.sin(t * 2.4);
     for (const h of list) {
+      if (h.id === 'chain' && state.flags.chainOpen) continue;
       const cx = h.x + h.w / 2;
       const cy = h.y + 8;
       const active = state.hover === h;
@@ -606,14 +871,15 @@ export function createRenderer(canvas) {
       ctx.arc(cx, cy, 4, 0, Math.PI * 2);
       ctx.fill();
       if (state.showLabels || active) {
+        const label = active && state.hoverVerb ? state.hoverVerb.label : h.label;
         ctx.font = 'bold 15px ' + FONT;
-        const tw = ctx.measureText(h.label).width;
+        const tw = ctx.measureText(label).width;
         ctx.fillStyle = 'rgba(20,12,32,0.85)';
         roundRect(ctx, cx - tw / 2 - 10, cy - 44, tw + 20, 26, 8);
         ctx.fill();
         ctx.fillStyle = '#ffe9a8';
         ctx.textAlign = 'center';
-        ctx.fillText(h.label, cx, cy - 26);
+        ctx.fillText(label, cx, cy - 26);
       }
     }
   }
@@ -671,6 +937,89 @@ export function createRenderer(canvas) {
       ctx.moveTo(24, 38);
       ctx.lineTo(24, 46);
       ctx.stroke();
+    } else if (item.id === ITEM_SONG.id) {
+      ctx.fillStyle = '#fff3d6';
+      ctx.fillRect(6, 6, 36, 38);
+      ctx.strokeStyle = '#3a2b3f';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 4; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(10, 14 + i * 7);
+        ctx.lineTo(38, 14 + i * 7);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ff5d5d';
+      ctx.beginPath();
+      ctx.arc(14, 18, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f2c94c';
+      ctx.beginPath();
+      ctx.arc(24, 25, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7ed07e';
+      ctx.beginPath();
+      ctx.arc(34, 32, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (item.id === ITEM_FAN.id) {
+      ctx.strokeStyle = '#d9c48a';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 5; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(24, 42);
+        ctx.lineTo(8 + i * 8, 10);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#8a5a30';
+      ctx.beginPath();
+      ctx.moveTo(8, 10);
+      ctx.lineTo(40, 10);
+      ctx.stroke();
+    } else if (item.id === ITEM_CHARCOAL.id) {
+      ctx.fillStyle = '#2b2033';
+      ctx.beginPath();
+      ctx.arc(16, 28, 10, 0, Math.PI * 2);
+      ctx.arc(32, 24, 11, 0, Math.PI * 2);
+      ctx.arc(26, 36, 9, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (item.id === ITEM_EMBER.id) {
+      ctx.fillStyle = '#ff5d5d';
+      ctx.beginPath();
+      ctx.moveTo(24, 6);
+      ctx.quadraticCurveTo(38, 22, 32, 34);
+      ctx.quadraticCurveTo(24, 44, 16, 34);
+      ctx.quadraticCurveTo(10, 22, 24, 6);
+      ctx.fill();
+      ctx.fillStyle = '#f2c94c';
+      ctx.beginPath();
+      ctx.moveTo(24, 18);
+      ctx.quadraticCurveTo(32, 28, 28, 36);
+      ctx.quadraticCurveTo(24, 42, 20, 36);
+      ctx.quadraticCurveTo(16, 28, 24, 18);
+      ctx.fill();
+    } else if (item.id === ITEM_OIL.id) {
+      ctx.fillStyle = '#2fa8a0';
+      ctx.beginPath();
+      ctx.moveTo(24, 6);
+      ctx.lineTo(32, 16);
+      ctx.lineTo(32, 40);
+      ctx.lineTo(16, 40);
+      ctx.lineTo(16, 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f2c94c';
+      ctx.fillRect(20, 2, 8, 6);
+    } else if (item.id === ITEM_SKEWER.id) {
+      ctx.strokeStyle = '#c9b8d6';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(10, 38);
+      ctx.lineTo(38, 10);
+      ctx.stroke();
+      ctx.fillStyle = '#c96a2e';
+      ctx.beginPath();
+      ctx.arc(20, 28, 4, 0, Math.PI * 2);
+      ctx.arc(28, 20, 4, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -698,7 +1047,6 @@ export function createRenderer(canvas) {
       ctx.stroke();
       paintItemIcon(state.inventory[i], r.x + 8, r.y + 4, 48);
     }
-    // Name of the selected (or first) item, so the strip reads at a glance.
     const shown = state.selected >= 0 ? state.inventory[state.selected] : state.inventory[0];
     if (shown) {
       ctx.font = 'bold 14px ' + FONT;
@@ -709,26 +1057,22 @@ export function createRenderer(canvas) {
       ctx.fillStyle = PALETTE.muted;
       ctx.fillText(shown.blurb, 820, 690);
     }
-    if (state.inventory.length < 2) {
-      ctx.font = '13px ' + FONT;
-      ctx.fillStyle = PALETTE.muted;
-      ctx.fillText('— empty slot —', 700, 690);
-    }
   }
 
   function paintDialogue(state) {
     const d = state.dialogue;
     if (!d) return;
-    const boxY = 512;
+    const hasOptions = Boolean(d.options);
+    const boxY = hasOptions ? 496 : 512;
+    const boxH = hasOptions ? 148 : 122;
     ctx.fillStyle = 'rgba(20,12,32,0.94)';
-    roundRect(ctx, 180, boxY, 920, 122, 12);
+    roundRect(ctx, 180, boxY, 920, boxH, 12);
     ctx.fill();
     ctx.strokeStyle = PALETTE.panelEdge;
     ctx.lineWidth = 2;
-    roundRect(ctx, 180, boxY, 920, 122, 12);
+    roundRect(ctx, 180, boxY, 920, boxH, 12);
     ctx.stroke();
-    // Speaker portrait: a simple painted face in a circle.
-    ctx.fillStyle = d.who === 'Laras' ? PALETTE.teal : '#5d3a8c';
+    ctx.fillStyle = d.who === 'Laras' ? PALETTE.teal : d.who === 'Petunjuk' ? PALETTE.gold : '#5d3a8c';
     ctx.beginPath();
     ctx.arc(238, boxY + 52, 34, 0, Math.PI * 2);
     ctx.fill();
@@ -751,12 +1095,26 @@ export function createRenderer(canvas) {
     ctx.fillText(d.who, 292, boxY + 30);
     ctx.font = '17px ' + FONT;
     ctx.fillStyle = PALETTE.text;
-    const lines = wrapText(ctx, d.text, 780);
-    lines.forEach((line, i) => ctx.fillText(line, 292, boxY + 58 + i * 24));
-    ctx.font = '13px ' + FONT;
-    ctx.fillStyle = PALETTE.muted;
-    ctx.textAlign = 'right';
-    ctx.fillText('click to continue ▸', 1078, boxY + 108);
+    if (hasOptions) {
+      const lines = wrapText(ctx, d.text, 780);
+      ctx.fillText(lines[0] || '', 292, boxY + 52);
+      d.options.forEach((opt, i) => {
+        const rowY = 566 + i * 30;
+        ctx.fillStyle = 'rgba(90,60,140,0.55)';
+        roundRect(ctx, 292, rowY - 14, 786, 26, 8);
+        ctx.fill();
+        ctx.fillStyle = '#ffe9a8';
+        ctx.font = '16px ' + FONT;
+        ctx.fillText(`${i + 1}. ${opt.label}`, 304, rowY + 5);
+      });
+    } else {
+      const lines = wrapText(ctx, d.text, 780);
+      lines.forEach((line, i) => ctx.fillText(line, 292, boxY + 58 + i * 24));
+      ctx.font = '13px ' + FONT;
+      ctx.fillStyle = PALETTE.muted;
+      ctx.textAlign = 'right';
+      ctx.fillText('click to continue ▸', 1078, boxY + 108);
+    }
   }
 
   function paintTopBar(state, best) {
@@ -766,15 +1124,8 @@ export function createRenderer(canvas) {
     ctx.font = 'bold 15px ' + FONT;
     ctx.fillStyle = PALETTE.text;
     ctx.textAlign = 'left';
-    const objective = state.screen === SCREEN_PLAY
-      ? (state.scene === SCENE_MARKET
-        ? 'Deliver the letter to Ibu Senja — first help Pak Dalang.'
-        : 'Light the lanterns in order: red, gold, green.')
-      : state.screen === SCREEN_ENDING
-        ? 'The letter is delivered.'
-        : '';
+    const objective = state.screen === SCREEN_PLAY ? state.objectiveText || '' : '';
     ctx.fillText('✦ ' + objective, 30, 38);
-    // Clock and hint, top right.
     const mins = Math.floor(state.elapsed / 60);
     const secs = Math.floor(state.elapsed % 60);
     ctx.font = '15px ' + FONT;
@@ -782,8 +1133,21 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'right';
     ctx.fillText(`⏱ ${mins}:${String(secs).padStart(2, '0')} · H: labels · M: mute`, 1232, 38);
     if (best !== null) {
-      ctx.fillText(`best ${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}`, 1232, 60);
+      ctx.fillText(`best ${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}`, 1232, 100);
     }
+    // Hint button (top right, below the clock).
+    const hr = hintRect();
+    ctx.fillStyle = 'rgba(90,60,140,0.85)';
+    roundRect(ctx, hr.x, hr.y, hr.w, hr.h, 10);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 2;
+    roundRect(ctx, hr.x, hr.y, hr.w, hr.h, 10);
+    ctx.stroke();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.font = 'bold 15px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.fillText('? Petunjuk', hr.x + hr.w / 2, hr.y + 26);
     if (state.toast && state.elapsed < state.toastUntil) {
       ctx.font = 'bold 16px ' + FONT;
       const tw = ctx.measureText(state.toast).width;
@@ -796,7 +1160,7 @@ export function createRenderer(canvas) {
     }
   }
 
-  function paintTitle(state, best) {
+  function paintTitle(state, best, hasSave) {
     ctx.fillStyle = 'rgba(16,10,28,0.55)';
     ctx.fillRect(0, 0, W, H);
     ctx.textAlign = 'center';
@@ -815,12 +1179,12 @@ export function createRenderer(canvas) {
     ctx.font = 'bold 20px ' + FONT;
     const blink = 0.6 + 0.4 * Math.sin(performance.now() / 400);
     ctx.globalAlpha = blink;
-    ctx.fillText('Click or press Space to begin', W / 2, 420);
+    ctx.fillText(hasSave ? 'Click or press Space to continue' : 'Click or press Space to begin', W / 2, 420);
     ctx.globalAlpha = 1;
     ctx.font = '15px ' + FONT;
     ctx.fillStyle = PALETTE.muted;
-    ctx.fillText('Click to walk · Click glowing hotspots to look, talk and use things', W / 2, 458);
-    ctx.fillText('H shows hotspot names · Esc pauses · M mutes', W / 2, 482);
+    ctx.fillText('Click to walk · Double-click to run · Right-click to look · Click glowing hotspots', W / 2, 458);
+    ctx.fillText('H shows hotspot names · Q hints · Esc pauses · M mutes', W / 2, 482);
     if (best !== null) {
       ctx.fillStyle = PALETTE.gold;
       ctx.fillText(`Fastest delivery: ${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}`, W / 2, 520);
@@ -840,52 +1204,58 @@ export function createRenderer(canvas) {
   }
 
   function paintEnding(state, best) {
-    ctx.fillStyle = 'rgba(16,10,28,0.6)';
-    ctx.fillRect(0, 0, W, H);
+    // The ending is a painted pendopo full of people — not a black screen.
+    paintPendopoScene(state, state.elapsed, true);
+    ctx.fillStyle = 'rgba(16,10,28,0.45)';
+    ctx.fillRect(0, 0, W, 150);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.gold;
     ctx.font = 'bold 22px ' + FONT;
-    ctx.fillText('✦ THE LETTER IS DELIVERED ✦', W / 2, 190);
+    ctx.fillText('✦ THE LETTER IS DELIVERED ✦', W / 2, 60);
     ctx.fillStyle = '#fff3d6';
-    ctx.font = '26px ' + FONT_DISPLAY;
-    ctx.fillText('Ibu Senja reads it by lamplight and smiles —', W / 2, 260);
-    ctx.fillText('and Pasar Senja sleeps under a sky of lanterns.', W / 2, 300);
-    const mins = Math.floor(state.elapsed / 60);
-    const secs = Math.floor(state.elapsed % 60);
+    ctx.font = 'italic 26px ' + FONT_DISPLAY;
+    ctx.fillText('“Kalau wayang ini kembali, berarti pasar belum melupakan kita.”', W / 2, 104);
     ctx.fillStyle = PALETTE.muted;
     ctx.font = '19px ' + FONT;
-    ctx.fillText(`Delivered in ${mins}:${String(secs).padStart(2, '0')} · ${state.clicks} clicks`, W / 2, 352);
+    const mins = Math.floor(state.elapsed / 60);
+    const secs = Math.floor(state.elapsed % 60);
+    ctx.fillText(`Delivered in ${mins}:${String(secs).padStart(2, '0')} · ${state.clicks} clicks`, W / 2, 138);
     if (best !== null) {
       ctx.fillStyle = PALETTE.gold;
-      ctx.fillText(`Fastest delivery: ${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}`, W / 2, 384);
+      ctx.fillText(`Fastest delivery: ${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}`, W / 2, 168);
     }
     const blink = 0.6 + 0.4 * Math.sin(performance.now() / 400);
     ctx.globalAlpha = blink;
     ctx.fillStyle = PALETTE.text;
     ctx.font = 'bold 20px ' + FONT;
-    ctx.fillText('Press Space to play again', W / 2, 440);
+    ctx.fillText('Press Space to play again', W / 2, 690);
     ctx.globalAlpha = 1;
   }
 
-  function draw(world, best) {
+  function draw(world, best, hasSave) {
     const state = world.state;
     const player = world.player;
     const t = state.elapsed;
+    state.objectiveText = world.objective ? world.objective() : '';
+    if (state.screen === SCREEN_ENDING) {
+      paintEnding(state, best);
+      return;
+    }
     if (state.scene === SCENE_GARDEN) paintGardenScene(state, t);
+    else if (state.scene === SCENE_PENDOPO) paintPendopoScene(state, t, false);
     else paintMarketScene(state, t);
     if (state.screen !== SCREEN_TITLE) {
       paintLaras(player, t);
       if (state.screen === SCREEN_PLAY) paintHotspots(state, t);
     }
     if (state.screen === SCREEN_TITLE) {
-      paintTitle(state, best);
+      paintTitle(state, best, hasSave);
       return;
     }
     paintDialogue(state);
     paintInventory(state);
     paintTopBar(state, best);
     if (state.screen === SCREEN_PAUSED) paintPaused();
-    if (state.screen === SCREEN_ENDING) paintEnding(state, best);
   }
 
   return { draw, fit, paintItemIcon };

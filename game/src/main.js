@@ -1,16 +1,18 @@
 // Boot and the one loop: input is read every frame, the world advances in fixed
 // 1/60 s steps (several in a slow frame, none in a fast one), and the renderer
 // paints what is there. The game moves between four screens: title, play,
-// paused and ending.
+// paused and ending. Save/continue lives in localStorage (SAVE_KEY); the
+// fastest real finish lives under BEST_KEY — both are the player's own
+// numbers, never staged.
 //
-// ?seed=N fixes the fireflies, stars and lantern flicker. ?shot=title|market|
-// garden|ending (with &seed=N) stages that scene instead of running the loop,
-// paints it twice and sets window.__shotReady for a screenshot.
+// ?seed=N fixes the fireflies, stars and lantern flicker. ?shot=market|
+// garden|pendopo|climax (with &seed=N) stages that scene instead of running
+// the loop, paints it twice and sets window.__shotReady for a screenshot.
 
-import { BEST_KEY, STEP } from './config.js';
+import { BEST_KEY, SAVE_KEY, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createAudio } from './audio.js';
-import { createWorld, EVENT_PICKUP, EVENT_TALK, EVENT_UNLOCK, EVENT_WIN, EVENT_WRONG, SCREEN_ENDING, SCREEN_PLAY } from './world.js';
+import { createWorld, EVENT_PICKUP, EVENT_STEP, EVENT_TALK, EVENT_UNLOCK, EVENT_WIN, EVENT_WRONG, SCREEN_ENDING, SCREEN_PLAY } from './world.js';
 import { createInput } from './input.js';
 import { createRenderer } from './render.js';
 import { runSelfTest, stageShot } from './shots.js';
@@ -45,20 +47,45 @@ function saveBest(value) {
   }
 }
 
+function readSave() {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSave() {
+  try {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(world.saveData()));
+  } catch {
+    // Storage can be off: the save then lasts this visit only.
+  }
+}
+
+function clearSave() {
+  try {
+    window.localStorage.removeItem(SAVE_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
 function playEvents(events) {
-  if (events & EVENT_PICKUP) audio.pickup();
+  if (events & EVENT_WIN) audio.win();
+  else if (events & EVENT_UNLOCK) audio.unlock();
+  else if (events & EVENT_PICKUP) audio.pickup();
   else if (events & EVENT_TALK) audio.talk();
   else if (events & EVENT_WRONG) audio.wrong();
-  else if (events & EVENT_UNLOCK) audio.unlock();
-  else if (events & EVENT_WIN) audio.win();
+  if (events & EVENT_STEP) audio.step();
 }
 
 function runShot(name) {
-  const best = name === 'ending' ? 187 : readBest();
   stageShot(name, world);
   let painted = 0;
   function paint() {
-    renderer.draw(world, best);
+    renderer.draw(world, readBest(), false);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
@@ -67,11 +94,22 @@ function runShot(name) {
 }
 
 function runGame() {
-  const input = createInput(canvas, world, { toggleMute: () => audio.toggleMute() });
+  const saved = readSave();
+  const input = createInput(canvas, world, {
+    toggleMute: () => audio.toggleMute(),
+    click: () => { audio.click(); audio.startMusic(world.state.scene); },
+    start: () => {
+      audio.startMusic(world.state.scene);
+      if (saved && world.loadData(saved)) return;
+      world.startGame();
+    },
+  });
   let best = readBest();
+  let hasSave = Boolean(saved);
   let accumulator = 0;
   let last = performance.now();
   let announcedEnding = false;
+  let saveTick = 0;
 
   // Screen readers (and anyone watching the page's text) hear the screen changes.
   function announce(message) {
@@ -81,12 +119,22 @@ function runGame() {
   function stepWorld() {
     const events = world.step(STEP);
     playEvents(events);
+    audio.setScene(world.state.scene);
+    if (world.state.screen === SCREEN_PLAY) {
+      saveTick += 1;
+      if (saveTick >= 120) {
+        saveTick = 0;
+        writeSave();
+      }
+    }
     if (events & EVENT_WIN) {
       const seconds = Math.floor(world.state.elapsed);
       if (best === null || seconds < best) {
         best = seconds;
         saveBest(best);
       }
+      clearSave();
+      hasSave = false;
       if (!announcedEnding) {
         announcedEnding = true;
         announce('The letter is delivered. Thank you for playing.');
@@ -104,7 +152,7 @@ function runGame() {
       accumulator -= STEP;
       if (world.state.screen !== SCREEN_PLAY) accumulator = 0;
     }
-    renderer.draw(world, best);
+    renderer.draw(world, best, hasSave);
   }
 
   announce('The Last Letter of Pasar Senja. Click or press Space to begin.');
@@ -119,7 +167,7 @@ if (params.get('selftest')) {
   console.log(summary);
   for (const c of report.checks) console.log(`${c.ok ? 'PASS' : 'FAIL'} ${c.name}`);
   document.title = summary;
-  renderer.draw(world, readBest());
+  renderer.draw(world, readBest(), false);
   window.__shotReady = true;
 } else if (shot) runShot(shot);
 else runGame();
