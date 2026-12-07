@@ -870,16 +870,29 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(cx, cy, 4, 0, Math.PI * 2);
       ctx.fill();
-      if (state.showLabels || active) {
-        const label = active && state.hoverVerb ? state.hoverVerb.label : h.label;
-        ctx.font = 'bold 15px ' + FONT;
-        const tw = ctx.measureText(label).width;
+      // Exit hotspots already carry their own arrow pill (paintExitArrow), so
+      // drawing the hotspot label too would print two pills on one spot.
+      // The dialogue box (x 180–1100, top y 496 with options, 512 without)
+      // covers the lower scene: hide a label only when its pill would run
+      // under the box, so upper-scene labels stay visible and nothing peeks
+      // out half-hidden behind the dialogue.
+      const label = active && state.hoverVerb ? state.hoverVerb.label : h.label;
+      ctx.font = 'bold 15px ' + FONT;
+      const tw = ctx.measureText(label).width;
+      const dlgTop = state.dialogue ? (state.dialogue.options ? 496 : 512) : 0;
+      const underDialogue = Boolean(state.dialogue)
+        && (cy - 18) > dlgTop
+        && (cx + tw / 2 + 10) > 180
+        && (cx - tw / 2 - 10) < 1100;
+      if ((state.showLabels || active) && h.kind !== 'exit' && !underDialogue) {
+        const pillW = tw + 20;
+        const pillX = Math.max(8, Math.min(W - pillW - 8, cx - pillW / 2));
         ctx.fillStyle = 'rgba(20,12,32,0.85)';
-        roundRect(ctx, cx - tw / 2 - 10, cy - 44, tw + 20, 26, 8);
+        roundRect(ctx, pillX, cy - 44, pillW, 26, 8);
         ctx.fill();
         ctx.fillStyle = '#ffe9a8';
         ctx.textAlign = 'center';
-        ctx.fillText(label, cx, cy - 26);
+        ctx.fillText(label, pillX + pillW / 2, cy - 26);
       }
     }
   }
